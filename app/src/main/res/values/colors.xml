@@ -2,4 +2,13 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+        <color name="bg_app">#0B0F14</color>
+        <color name="bg_card">#151A21</color>
+        <color name="bg_preview">#C8CACD</color>
+        <color name="accent_blue">#38BDF8</color>
+        <color name="accent_teal">#2DD4BF</color>
+        <color name="label_bg">#1E2632</color>
+        <color name="text_primary">#E6EDF3</color>
+        <color name="text_secondary">#8B98A5</color>
+        <color name="danger">#F87171</color>
 </resources>

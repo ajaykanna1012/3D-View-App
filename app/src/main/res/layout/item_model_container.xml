@@ -1,0 +1,36 @@
+<!-- res/layout/item_model_container.xml -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="260dp"
+    android:layout_height="260dp"
+    android:background="@drawable/bg_model_box"
+    android:padding="4dp">
+
+    <SurfaceView
+        android:id="@+id/modelSurface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/controls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/interactButton"
+            style="@style/ModelButton"
+            android:text="Interact" />
+
+        <Button
+            android:id="@+id/labelButton"
+            style="@style/ModelButton"
+            android:text="Labels" />
+
+        <Button
+            android:id="@+id/closeButton"
+            style="@style/ModelButton"
+            android:text="X" />
+    </LinearLayout>
+
+</FrameLayout>
