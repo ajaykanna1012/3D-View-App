@@ -11,4 +11,8 @@
         <color name="text_primary">#E6EDF3</color>
         <color name="text_secondary">#8B98A5</color>
         <color name="danger">#F87171</color>
+    <color name="preview_bg">#C8CACD</color>
+    <color name="chip_normal">#2A3441</color>
+    <color name="card_stroke">#2A3441</color>
+
 </resources>

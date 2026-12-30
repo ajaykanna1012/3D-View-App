@@ -1,15 +1,16 @@
-package com.app.glance
+package com.app.filements
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import androidx.core.content.ContextCompat
+import com.app.filaments.R
 
 /**
- * Draws part labels and connector lines on top of a model container.
- * Uses preallocated paints and rects so drawing creates no garbage.
+ * Draws part labels (dark rounded boxes) and teal connector lines on top of the preview.
+ * Paints and rects are preallocated so drawing creates no garbage.
  */
 class LabelOverlayView(context: Context) : View(context) {
 
@@ -24,21 +25,25 @@ class LabelOverlayView(context: Context) : View(context) {
             invalidate()
         }
 
+    private val lineColor = ContextCompat.getColor(context, R.color.accent_teal)
+    private val boxColor = ContextCompat.getColor(context, R.color.label_bg)
+    private val textColor = ContextCompat.getColor(context, R.color.text_primary)
+
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        strokeWidth = density
+        color = lineColor
+        strokeWidth = 2 * density
         style = Paint.Style.STROKE
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = lineColor
         style = Paint.Style.FILL
     }
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCC000000.toInt()
+        color = boxColor
         style = Paint.Style.FILL
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = textColor
         textSize = 12 * density
     }
     private val boxRect = RectF()
@@ -53,9 +58,11 @@ class LabelOverlayView(context: Context) : View(context) {
         super.onDraw(canvas)
         if (!labelsVisible) return
 
-        val pad = 6 * density
-        val boxHeight = 22 * density
-        val offset = 24 * density
+        val pad = 8 * density
+        val boxHeight = 24 * density
+        val offsetX = 28 * density
+        val offsetY = -22 * density
+        val radius = 6 * density
 
         for (i in texts.indices) {
             if (2 * i + 1 >= points.size) break
@@ -64,15 +71,15 @@ class LabelOverlayView(context: Context) : View(context) {
             if (x.isNaN() || y.isNaN()) continue
 
             val text = texts[i]
-            val bx = x + offset
-            val by = y - offset
+            val bx = x + offsetX
+            val by = y + offsetY
             val textWidth = textPaint.measureText(text)
 
-            boxRect.set(bx, by - boxHeight, bx + textWidth + 2 * pad, by)
-            canvas.drawLine(x, y, bx, by, linePaint)
+            boxRect.set(bx, by, bx + textWidth + 2 * pad, by + boxHeight)
+            canvas.drawLine(x, y, bx, by + boxHeight / 2, linePaint)
             canvas.drawCircle(x, y, 3 * density, dotPaint)
-            canvas.drawRoundRect(boxRect, 6 * density, 6 * density, boxPaint)
-            canvas.drawText(text, bx + pad, by - 7 * density, textPaint)
+            canvas.drawRoundRect(boxRect, radius, radius, boxPaint)
+            canvas.drawText(text, bx + pad, by + boxHeight / 2 + textPaint.textSize / 3, textPaint)
         }
     }
 }

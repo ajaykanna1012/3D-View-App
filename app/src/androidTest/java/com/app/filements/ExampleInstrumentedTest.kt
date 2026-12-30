@@ -1,4 +1,4 @@
-package com.app.glance
+package com.app.filements
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4

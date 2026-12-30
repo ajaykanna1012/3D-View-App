@@ -1,9 +1,8 @@
-package com.app.glance
+package com.app.filements
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
-import android.opengl.Matrix
-import android.view.Gravity
+import android.content.res.ColorStateList
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.Surface
@@ -11,10 +10,15 @@ import android.view.SurfaceView
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
+import com.app.filaments.R
 import com.google.android.filament.Camera
-import com.google.android.filament.EntityManager
 import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
@@ -35,17 +39,19 @@ import kotlin.math.tan
 import com.google.android.filament.View as FilamentView
 
 /**
- * One draggable, resizable container holding one GLB model.
- * Owns its own SurfaceView, Filament View/Scene/Camera and asset.
+ * One card = header (name, Interact chip, Labels, Close) + 3D preview.
+ * The card is draggable and resizable. Owns its own SurfaceView, Filament View,
+ * Scene, Camera and asset.
  */
 class ModelContainer(
     context: Context,
     private val engine: Engine,
     private val assetLoader: AssetLoader,
     private val resourceLoader: ResourceLoader,
+    private val displayName: String,
     private val assetPath: String,
     private val onClose: (ModelContainer) -> Unit
-) : FrameLayout(context) {
+) : LinearLayout(context) {
 
     companion object {
         private const val FOV_Y = 45.0
@@ -77,7 +83,7 @@ class ModelContainer(
 
     private val lightEntity = EntityManager.get().create()
     private val skybox: Skybox = Skybox.Builder()
-        .color(0.08f, 0.08f, 0.08f, 1f)
+        .color(0.79f, 0.80f, 0.80f, 1f) // light grey preview, matches the design
         .build(engine)
 
     private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
@@ -93,7 +99,7 @@ class ModelContainer(
     private var rotY = 0f
     private val transform = FloatArray(16)
 
-    // ---------- Camera / projection (used for label projection) ----------
+    // ---------- Camera / projection (for label projection) ----------
     private var viewW = 0
     private var viewH = 0
     private val viewMatrix = FloatArray(16)
@@ -115,11 +121,17 @@ class ModelContainer(
     private var lastRawX = 0f
     private var lastRawY = 0f
 
+    // ---------- Views ----------
+    private val header: View =
+        LayoutInflater.from(context).inflate(R.layout.view_card_header, this, false)
+    private val modelNameView: TextView = header.findViewById(R.id.modelName)
+    private val interactButton: Button = header.findViewById(R.id.interactButton)
+    private val labelButton: ImageButton = header.findViewById(R.id.labelButton)
+    private val closeButton: ImageButton = header.findViewById(R.id.closeButton)
+
+    private val previewFrame = FrameLayout(context)
     private val surfaceView = SurfaceView(context)
     private val overlay = LabelOverlayView(context)
-    private val controls = LinearLayout(context)
-    private val interactButton = Button(context)
-    private val labelButton = Button(context)
 
     private val scaleDetector = ScaleGestureDetector(
         context,
@@ -133,6 +145,10 @@ class ModelContainer(
     )
 
     init {
+        orientation = VERTICAL
+        background = ContextCompat.getDrawable(context, R.drawable.bg_card)
+        clipToOutline = true
+
         // Filament wiring
         filamentView.camera = camera
         scene.skybox = skybox
@@ -168,50 +184,37 @@ class ModelContainer(
         })
         uiHelper.attachTo(surfaceView)
 
-        // View layout
-        background = GradientDrawable().apply {
-            setColor(0xFF2A2B2E.toInt())
-            cornerRadius = dp(12f)
-            setStroke(dp(1f).toInt(), 0xFF5F6368.toInt())
-        }
-        isClickable = true
+        // Header
+        modelNameView.text = displayName
+        setInteractChip()
+        setLabelIconTint()
+        ImageViewCompat.setImageTintList(
+            closeButton,
+            ColorStateList.valueOf(ContextCompat.getColor(context, R.color.danger))
+        )
+        interactButton.setOnClickListener { toggleMode() }
+        labelButton.setOnClickListener { toggleLabels() }
+        closeButton.setOnClickListener { onClose(this) }
 
-        addView(surfaceView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        addView(overlay, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        // Layout: header on top, preview fills the rest
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        controls.orientation = LinearLayout.HORIZONTAL
-        interactButton.apply {
-            text = "Interact"
-            textSize = 11f
-            setOnClickListener { toggleMode() }
-        }
-        labelButton.apply {
-            text = "Labels"
-            textSize = 11f
-            setOnClickListener { toggleLabels() }
-        }
-        val closeButton = Button(context).apply {
-            text = "X"
-            textSize = 11f
-            setOnClickListener { onClose(this@ModelContainer) }
-        }
-        listOf(interactButton, labelButton, closeButton).forEach {
-            controls.addView(it, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-        }
-        addView(controls, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
-        ))
+        previewFrame.setBackgroundColor(ContextCompat.getColor(context, R.color.preview_bg))
+        previewFrame.addView(
+            surfaceView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        previewFrame.addView(
+            overlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        addView(previewFrame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     // ---------- Loading ----------
@@ -259,7 +262,7 @@ class ModelContainer(
         viewH = height
         val aspect = width.toFloat() / height.toFloat()
 
-        // Keep the model fully visible on both axes, whatever the container shape.
+        // Keep the model fully visible on both axes, whatever the card shape.
         val tanY = tan(Math.toRadians(FOV_Y / 2.0)).toFloat()
         val tanX = tanY * aspect
         val distance = FIT_RADIUS / min(tanX, tanY)
@@ -268,9 +271,13 @@ class ModelContainer(
         camera.lookAt(0.0, 0.0, distance.toDouble(), 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
 
         // Same camera, mirrored in software for label projection.
-        Matrix.setLookAtM(viewMatrix, 0, 0f, 0f, distance, 0f, 0f, 0f, 0f, 1f, 0f)
-        Matrix.perspectiveM(projMatrix, 0, FOV_Y.toFloat(), aspect, NEAR.toFloat(), FAR.toFloat())
-        Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
+        android.opengl.Matrix.setLookAtM(
+            viewMatrix, 0, 0f, 0f, distance, 0f, 0f, 0f, 0f, 1f, 0f
+        )
+        android.opengl.Matrix.perspectiveM(
+            projMatrix, 0, FOV_Y.toFloat(), aspect, NEAR.toFloat(), FAR.toFloat()
+        )
+        android.opengl.Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
         updateLabelPoints()
     }
@@ -278,13 +285,15 @@ class ModelContainer(
     // ---------- Transform & labels ----------
 
     private fun applyTransform() {
-        val loaded = asset ?: return
-        Matrix.setIdentityM(transform, 0)
-        Matrix.rotateM(transform, 0, rotX, 1f, 0f, 0f)
-        Matrix.rotateM(transform, 0, rotY, 0f, 1f, 0f)
+        if (asset == null) return
+        android.opengl.Matrix.setIdentityM(transform, 0)
+        android.opengl.Matrix.rotateM(transform, 0, rotX, 1f, 0f, 0f)
+        android.opengl.Matrix.rotateM(transform, 0, rotY, 0f, 1f, 0f)
         val s = baseScale * userScale
-        Matrix.scaleM(transform, 0, s, s, s)
-        Matrix.translateM(transform, 0, -modelCenter[0], -modelCenter[1], -modelCenter[2])
+        android.opengl.Matrix.scaleM(transform, 0, s, s, s)
+        android.opengl.Matrix.translateM(
+            transform, 0, -modelCenter[0], -modelCenter[1], -modelCenter[2]
+        )
 
         engine.transformManager.setTransform(rootInstance, transform)
         updateLabelPoints()
@@ -302,7 +311,7 @@ class ModelContainer(
             vecIn[1] = worldTmp[13]
             vecIn[2] = worldTmp[14]
             vecIn[3] = 1f
-            Matrix.multiplyMV(vecOut, 0, vpMatrix, 0, vecIn, 0)
+            android.opengl.Matrix.multiplyMV(vecOut, 0, vpMatrix, 0, vecIn, 0)
 
             val w = vecOut[3]
             if (w <= 0f) {
@@ -320,7 +329,27 @@ class ModelContainer(
     private fun toggleLabels() {
         labelsVisible = !labelsVisible
         overlay.labelsVisible = labelsVisible
-        labelButton.text = if (labelsVisible) "Hide" else "Labels"
+        setLabelIconTint()
+    }
+
+    // ---------- Header styling ----------
+
+    private fun setInteractChip() {
+        val isInteraction = mode == Mode.INTERACTION
+        interactButton.text = if (isInteraction) "Interact" else "Normal"
+        val bg = if (isInteraction) R.color.accent_blue else R.color.chip_normal
+        val fg = if (isInteraction) R.color.bg_app else R.color.text_primary
+        interactButton.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(context, bg))
+        interactButton.setTextColor(ContextCompat.getColor(context, fg))
+    }
+
+    private fun setLabelIconTint() {
+        val color = if (labelsVisible) R.color.accent_teal else R.color.text_secondary
+        ImageViewCompat.setImageTintList(
+            labelButton,
+            ColorStateList.valueOf(ContextCompat.getColor(context, color))
+        )
     }
 
     // ---------- Rendering ----------
@@ -352,7 +381,7 @@ class ModelContainer(
             }
 
             MotionEvent.ACTION_POINTER_UP -> {
-                // Remaining finger becomes the reference point, so the container doesn't jump.
+                // Remaining finger becomes the reference point, so the card doesn't jump.
                 val remaining = if (event.actionIndex == 0) 1 else 0
                 lastRawX = event.getRawX(remaining)
                 lastRawY = event.getRawY(remaining)
@@ -398,7 +427,7 @@ class ModelContainer(
             .coerceIn(minSizePx, max(minSizePx, parentView.height))
         lp.width = newW
         lp.height = newH
-        layoutParams = lp // triggers layout; SurfaceView resize refits the camera
+        layoutParams = lp // triggers layout; the surface resize refits the camera
     }
 
     private fun zoomBy(factor: Float) {
@@ -408,7 +437,7 @@ class ModelContainer(
 
     private fun toggleMode() {
         mode = if (mode == Mode.NORMAL) Mode.INTERACTION else Mode.NORMAL
-        interactButton.text = if (mode == Mode.INTERACTION) "Done" else "Interact"
+        setInteractChip()
     }
 
     // ---------- Cleanup ----------

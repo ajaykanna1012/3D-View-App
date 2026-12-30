@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-    namespace = "com.app.glance"
+    namespace = "com.app.filaments"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.app.glance"
+        applicationId = "com.app.filaments"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -39,13 +39,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
     testImplementation(libs.junit)
-    // Google Filament 3D Engine
     implementation("com.google.android.filament:filament-android:1.82.0")
 
-// GLB / glTF Model Loader
     implementation("com.google.android.filament:gltfio-android:1.82.0")
 
-// Filament Android Utilities
     implementation("com.google.android.filament:filament-utils-android:1.82.0")
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
